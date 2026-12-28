@@ -7,7 +7,6 @@ pyobjc-framework-AVFoundation>=10.0; sys_platform == "darwin"
 # Login (gleicher Mechanismus wie Pallas/Daedalus)
 bcrypt>=4.1
 PyJWT>=2.8
-# Objekterkennung über Argos (YOLO26). Achtung: Ultralytics steht unter AGPL-3.0.
-ultralytics>=8.4
+# Bilderkennung: keine Pakete nötig – Argos läuft als eigener Dienst (HTTP, siehe README)
 # Sprachbefehle: Whisper lokal (CPU). Lädt beim ersten Befehl einmalig das Modell (~140 MB).
 faster-whisper>=1.1

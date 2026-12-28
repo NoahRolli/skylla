@@ -286,7 +286,8 @@ def library_items():
 @app.get("/api/library/photo/{sid}/{art}/{datei}")
 def library_photo(sid: str, art: str, datei: str):
     try:
-        return FileResponse(_lib().photo_path(sid, art, datei), media_type="image/jpeg")
+        return Response(_lib().photo(sid, art, datei), media_type="image/jpeg",
+                        headers={"Cache-Control": "private, max-age=3600"})
     except ValueError as e:
         raise HTTPException(status_code=404, detail=str(e)) from e
 

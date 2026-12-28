@@ -33,7 +33,7 @@ skylla/
 │   ├── arm.py           Verbindung, Auto-Erkennung, Zustände, Not-Stopp, Modi (30 Hz)
 │   ├── modes.py         Bewegungslogik: L-Stellung, Hand folgen, sanftes Parken
 │   ├── vision.py        Kamera und Hand-Tracking (MediaPipe), wechselt später nach Argos
-│   ├── argos_bridge.py  Gesichter (Noah erkennen) und Objekte (YOLO) über Argos
+│   ├── argos_bridge.py  Verbindung zum Argos-Dienst (Gesichter, Objekte, Bibliothek) über HTTP
 │   ├── auth.py          Login (bcrypt + JWT-Cookie), Passwort setzen: python -m skylla.auth set
 │   ├── cameras.py       Kameras mit Namen finden, Armkamera automatisch wählen
 │   ├── config.py        Einstellungen aus .env
@@ -65,10 +65,12 @@ Der Dienst prüft jede Sekunde, ob der Arm da ist, und verbindet sich danach aut
 
 **Totmann:** Schliesst du den letzten Browser-Tab, hört der Arm auf zu folgen und bleibt stehen.
 
-**Vision und Argos:** Bildverarbeitung gehört langfristig nach **Argos** (eigenes Projekt), das eigenständige Seh-Modul
-(Objekte mit YOLO, Gesichter, Lernen mit wenigen Beispielen, Gesten). Skylla nutzt es dann nur noch.
-So können auch andere Roboter und Kameras auf dasselbe Modul zugreifen.
-Vorerst liegt das Hand-Tracking in `vision.py`, hinter einer Schnittstelle (`HandResult`), die gleich bleibt.
+**Vision und Argos:** Die Bilderkennung ist **Argos**, ein eigenes Projekt, das als eigener Dienst läuft
+(Gesichter, Objekte mit YOLO, eingelernte und frei gesuchte Gegenstände, Bibliothek mit Fotos).
+Skylla enthält keine Erkennung, sondern schickt Argos ~8 Kamerabilder pro Sekunde über HTTP
+(`SKYLLA_ARGOS_URL`, Standard `http://127.0.0.1:8020`) und bekommt Gesichter und Objekte zurück.
+So können auch andere Roboter und Kameras denselben Dienst nutzen, und Argos kann später auf Thoth laufen.
+Läuft Argos nicht, funktioniert die Handsteuerung trotzdem. Das Hand-Tracking liegt vorerst in `vision.py`.
 
 ## Installation (macOS, Apple Silicon)
 
@@ -135,7 +137,8 @@ Alle Endpunkte ausser Login und Not-Stopp brauchen ein gültiges Sitzungs-Cookie
 - [x] Dienst mit Auto-Erkennung, Not-Stopp und Steuerpult im HUD-Stil
 - [ ] ParaFlex-Greifer montieren, Greif-Tests (Pick & Place)
 - [x] Gesicht erkennen und folgen, Objekterkennung (YOLO) über Argos
-- [ ] Hand-Tracking nach Argos verschieben; Argos als eigener Dienst auf Thoth
+- [x] Argos als eigener Dienst (HTTP), Skylla ohne eigene Bilderkennung
+- [ ] Argos auf Thoth, Hand-Tracking nach Argos verschieben
 - [ ] Suchmodus: Beim Start schaut sich der Arm nach einer Person um
 - [x] Login (bcrypt + JWT-Cookie, Sperre bei Fehlversuchen)
 - [ ] Zugriff über Caddy/DuckDNS, nur via WireGuard – sobald der Pi da ist (Anleitung in docs/)
@@ -145,4 +148,4 @@ Alle Endpunkte ausser Login und Not-Stopp brauchen ein gültiges Sitzungs-Cookie
 
 ## Lizenz
 
-Noch offen. Hinweis: Argos nutzt Ultralytics YOLO (AGPL-3.0). Skylla bindet Argos später ein, das ist bei der Lizenzwahl zu beachten.
+MIT, siehe [LICENSE](LICENSE). Argos ist ein eigenes Projekt mit eigener Lizenz (AGPL-3.0, wegen Ultralytics YOLO); Skylla nutzt es nur über das Netz und enthält keinen Argos-Code.

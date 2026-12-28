@@ -201,11 +201,8 @@ class ArmService:
             self.target_members = set(members or ([label] if label else []))
             self.vision.target_label = self.target_label
             self.vision.target_members = self.target_members
-            # Frei eingelernte Gegenstände (ohne YOLO-Klasse): Argos tastet das Bild danach ab
-            argos = self.vision.argos
-            frei = argos.free_labels()
-            argos.scan_for = [m for m in sorted(self.target_members) if m in frei][:5]
-            argos.search_members = self.target_members
+            # Geht mit jedem Bild an Argos; frei eingelernte Gegenstände tastet Argos dann selbst ab
+            self.vision.argos.search_members = self.target_members
             self.follow.ziel_pos = None
 
     # ----- Sprachbefehle ------------------------------------------------------
