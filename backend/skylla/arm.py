@@ -37,7 +37,7 @@ def find_port() -> str | None:
         if p.vid == WCH_VID:
             return p.device
     for p in ports:
-        if "usbmodem" in p.device:
+        if "usbmodem" in p.device or "ttyACM" in p.device:   # macOS bzw. Linux
             return p.device
     return None
 

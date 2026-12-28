@@ -9,4 +9,5 @@ bcrypt>=4.1
 PyJWT>=2.8
 # Bilderkennung: keine Pakete nötig – Argos läuft als eigener Dienst (HTTP, siehe README)
 # Sprachbefehle: Whisper lokal (CPU). Lädt beim ersten Befehl einmalig das Modell (~140 MB).
-faster-whisper>=1.1
+# Auf dem Pi nicht installiert: dort läuft Whisper auf Thoth (SKYLLA_WYOMING).
+faster-whisper>=1.1; sys_platform == "darwin"

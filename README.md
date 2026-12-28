@@ -90,6 +90,35 @@ cd frontend && npm install && npm run build
 
 Kalibrierung (nur einmal, mit LeRobot): `lerobot-calibrate --robot.type=so101_follower --robot.port=<port> --robot.id=noah_follower`
 
+## Raspberry Pi 5 (Linux)
+
+Raspberry Pi OS Lite 64-bit, Benutzer `prometheus`, feste IP 192.168.0.13.
+
+```bash
+# auf dem Pi
+git clone https://github.com/NoahRolli/skylla.git ~/skylla
+~/skylla/scripts/setup-pi.sh            # venv (Python 3.12), LeRobot, Pakete, Gruppen dialout/video
+
+# auf dem Mac: Kalibrierung und gebautes Frontend rüberkopieren
+ssh prometheus@192.168.0.13 'mkdir -p ~/.cache/huggingface/lerobot'
+scp -r ~/.cache/huggingface/lerobot/calibration prometheus@192.168.0.13:.cache/huggingface/lerobot/
+scp -r ~/vsCode/skylla/frontend/dist prometheus@192.168.0.13:skylla/frontend/
+
+# auf dem Pi
+cd ~/skylla/backend && ../.venv/bin/python -m skylla.auth set   # Passwort
+~/skylla/service/install-linux.sh       # systemd-Dienst, Logs: journalctl -u skylla -f
+```
+
+In `~/skylla/.env` auf dem Pi: `SKYLLA_WYOMING=192.168.0.11:10300` (Whisper auf Thoth).
+Skylla lauscht nur auf 127.0.0.1. Zum Testen vom Mac aus beide Richtungen durch SSH tunneln:
+
+```bash
+ssh -L 8010:127.0.0.1:8010 -R 8020:127.0.0.1:8020 prometheus@192.168.0.13
+```
+
+Dann http://127.0.0.1:8010 auf dem Mac öffnen. `-R` gibt dem Pi Zugriff auf Argos auf dem Mac,
+solange die Verbindung steht. Später laufen Argos auf Thoth und der Zugang über Caddy (docs/fernzugriff.md).
+
 ## Starten
 
 **Von Hand:** `cd ~/vsCode/skylla/backend && python -m skylla.main` und dann http://127.0.0.1:8010 öffnen.

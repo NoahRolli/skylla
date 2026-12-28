@@ -22,7 +22,7 @@ import cv2
 
 from . import config
 from .argos_bridge import ArgosWorker
-from .cameras import allowed, list_cameras, pick, via_system_profiler
+from .cameras import LINUX, allowed, fresh_list, list_cameras, pick
 
 log = logging.getLogger("skylla.vision")
 
@@ -152,9 +152,9 @@ class VisionService:
     def _watch(self) -> None:
         """Merkt, wenn eine Kamera ein- oder ausgesteckt wird (macOS zeigt sie dem
         laufenden Prozess oft nicht – dann startet main.py den Dienst neu)."""
-        start = {c.uid for c in via_system_profiler()}
+        start = {c.uid for c in fresh_list()}
         while not self._stop.wait(5.0):
-            jetzt = via_system_profiler()
+            jetzt = fresh_list()
             if jetzt and start and {c.uid for c in jetzt} != start:
                 if not self.devices_changed:
                     log.info("Kameraliste hat sich geändert: %s", ", ".join(c.name for c in jetzt))
@@ -174,7 +174,12 @@ class VisionService:
             min_hand_detection_confidence=0.6, min_tracking_confidence=0.5))
 
     def _open(self):
-        cap = cv2.VideoCapture(self.camera_index, cv2.CAP_AVFOUNDATION)
+        if LINUX:
+            cap = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
+            # MJPEG statt Rohbildern: sonst schafft USB 2 bei 640×480 oft nur wenige Bilder/s
+            cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*"MJPG"))
+        else:
+            cap = cv2.VideoCapture(self.camera_index, cv2.CAP_AVFOUNDATION)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, config.CAMERA_WIDTH)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, config.CAMERA_HEIGHT)
         cap.set(cv2.CAP_PROP_FPS, 30)

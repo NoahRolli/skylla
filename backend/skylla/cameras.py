@@ -1,4 +1,7 @@
-"""Kameras unter macOS finden – mit Namen, in derselben Reihenfolge wie OpenCV.
+"""Kameras finden – mit Namen, in derselben Reihenfolge wie OpenCV.
+
+Linux (Raspberry Pi): /sys/class/video4linux, Index = Nummer von /dev/videoN.
+macOS:
 
 OpenCV (AVFoundation) nummeriert die Kameras nach ihrer uniqueID sortiert.
 Mit pyobjc lesen wir dieselbe Liste samt Namen aus. Ohne pyobjc dient
@@ -9,7 +12,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
+import sys
+from pathlib import Path
 from dataclasses import dataclass
 
 from . import config
@@ -57,7 +63,37 @@ def via_system_profiler() -> list[Cam]:
     return [Cam(i, n, u) for i, (n, u) in enumerate(cams)]
 
 
+LINUX = sys.platform.startswith("linux")
+V4L = Path("/sys/class/video4linux")
+# Interne Videogeräte des Pi 5 (Bildprozessor, Kamera-Schnittstelle, Decoder) – keine Kameras
+NICHT_KAMERA = ("pispbe", "rp1-cfe", "rpi-hevc", "bcm2835", "unicam", "isp")
+
+
+def _via_v4l2() -> list[Cam]:
+    """USB-Kameras unter Linux. Jede Kamera hat mehrere /dev/video-Knoten; nur der erste
+    (index 0) liefert Bilder."""
+    cams = []
+    for d in sorted(V4L.glob("video*"), key=lambda p: int(p.name[5:]) if p.name[5:].isdigit() else 999):
+        try:
+            name = (d / "name").read_text().strip()
+            idx = (d / "index").read_text().strip() if (d / "index").exists() else "0"
+            uid = os.path.realpath(d / "device")
+        except OSError:
+            continue
+        if idx != "0" or any(w in name.lower() for w in NICHT_KAMERA) or "/usb" not in uid:
+            continue
+        cams.append(Cam(int(d.name[5:]), name, uid))
+    return cams
+
+
+def fresh_list() -> list[Cam]:
+    """Aktuelle Liste (sieht auch neu eingesteckte Kameras)."""
+    return _via_v4l2() if LINUX else via_system_profiler()
+
+
 def list_cameras() -> list[Cam]:
+    if LINUX:
+        return _via_v4l2()
     try:
         return _via_avfoundation()
     except ImportError:

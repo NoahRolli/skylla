@@ -84,8 +84,8 @@ async def lifespan(_app: FastAPI):
 
 
 async def restart_on_camera_change():
-    """Als Dienst: Wurde eine Kamera ein-/ausgesteckt, sauber neu starten (launchd startet
-    Skylla sofort wieder), damit die Armkamera gefunden wird. Nie, solange der Arm aktiv ist."""
+    """Als Dienst: Wurde eine Kamera ein-/ausgesteckt, sauber neu starten (launchd bzw.
+    systemd startet Skylla sofort wieder), damit die Armkamera gefunden wird. Nie, solange der Arm aktiv ist."""
     if os.getenv("SKYLLA_SERVICE") != "1":
         return
     while True:

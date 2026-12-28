@@ -2,6 +2,8 @@
 # Installiert Skylla als Hintergrunddienst (launchd) für den aktuellen Benutzer.
 # Startet beim Anmelden, startet bei Absturz neu. Logs: ~/Library/Logs/skylla.log
 set -euo pipefail
+# Auf Linux (Raspberry Pi): systemd statt launchd
+[ "$(uname)" = "Linux" ] && exec "$(dirname "$0")/install-linux.sh"
 LABEL="ch.noahrolli.skylla"
 SKYLLA="$(cd "$(dirname "$0")/.." && pwd)"
 PY="${SKYLLA_PYTHON:-$HOME/vsCode/lerobot/.venv/bin/python}"
