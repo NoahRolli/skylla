@@ -51,7 +51,17 @@ Läuft Caddy in Docker, muss der Container die Mac-IP im Hauptnetz erreichen dü
 - Mobil ohne WireGuard: darf **nicht** erreichbar sein (Timeout), wie bei den anderen Diensten
 - Direkt `http://<mac-ip>:8010` von einem anderen Gerät: muss 403 liefern
 
-## Später mit dem Pi
+## Auf dem Pi (Skylla, 192.168.0.13)
 
-Gleiches Vorgehen; Passwortdatei dann unter `/etc/olymp/skylla-auth.json` (wie `wohnung-auth.json`).
-In Caddy ändert sich nur die IP.
+In `~/skylla/.env` auf dem Pi:
+
+```
+SKYLLA_HOST=0.0.0.0
+SKYLLA_TRUSTED_PROXIES=<CADDY-IP>
+SKYLLA_ALLOWED_IPS=127.0.0.1,::1,<CADDY-IP>
+```
+
+Dann `sudo systemctl restart skylla`. In Caddy: `reverse_proxy 192.168.0.13:8010`.
+Argos muss für den Pi erreichbar sein: entweder per SSH-Tunnel vom Mac (`-R 8020:127.0.0.1:8020`)
+oder als Dienst auf Thoth mit `ARGOS_HOST=0.0.0.0` und Token (dann `SKYLLA_ARGOS_URL` und
+`SKYLLA_ARGOS_TOKEN` in der Pi-`.env`).

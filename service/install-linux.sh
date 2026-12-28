@@ -21,6 +21,7 @@ Group=$USER_NAME
 SupplementaryGroups=dialout video
 WorkingDirectory=$SKYLLA/backend
 Environment=SKYLLA_SERVICE=1
+Environment=MPLCONFIGDIR=$SKYLLA/data/matplotlib
 ExecStart=$PY -m skylla.main
 Restart=always
 RestartSec=5

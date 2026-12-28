@@ -155,7 +155,8 @@ class VisionService:
         start = {c.uid for c in fresh_list()}
         while not self._stop.wait(5.0):
             jetzt = fresh_list()
-            if jetzt and start and {c.uid for c in jetzt} != start:
+            # Linux: Liste ist verlässlich, auch "vorher keine Kamera" zählt
+            if (LINUX or (jetzt and start)) and {c.uid for c in jetzt} != start:
                 if not self.devices_changed:
                     log.info("Kameraliste hat sich geändert: %s", ", ".join(c.name for c in jetzt))
                 self.devices_changed = True
@@ -170,7 +171,7 @@ class VisionService:
             urllib.request.urlretrieve(config.HAND_MODEL_URL, config.HAND_MODEL)
         return vision.HandLandmarker.create_from_options(vision.HandLandmarkerOptions(
             base_options=mp_tasks.BaseOptions(model_asset_path=str(config.HAND_MODEL)),
-            running_mode=vision.RunningMode.VIDEO, num_hands=2,
+            running_mode=vision.RunningMode.VIDEO, num_hands=config.HAND_MAX,
             min_hand_detection_confidence=0.6, min_tracking_confidence=0.5))
 
     def _open(self):
@@ -237,7 +238,11 @@ class VisionService:
             if ts <= last_ts:
                 ts = last_ts + 1
             last_ts = ts
-            rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
+            klein = frame
+            if config.HAND_SCALE < 1.0:            # Pi: kleineres Bild für MediaPipe = schneller
+                klein = cv2.resize(frame, None, fx=config.HAND_SCALE, fy=config.HAND_SCALE,
+                                   interpolation=cv2.INTER_AREA)
+            rgb = cv2.cvtColor(klein, cv2.COLOR_BGR2RGB)
             res = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ts)
 
             lm: list[tuple[float, float]] = []

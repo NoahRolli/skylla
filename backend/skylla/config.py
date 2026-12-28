@@ -57,6 +57,10 @@ CAMERA_NAME = _env("SKYLLA_CAMERA_NAME", "")      # Teil des Kameranamens; leer 
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
 JPEG_QUALITY = 75
+# Hand-Tracking: Bild für MediaPipe verkleinern (Pi: 0.5 = 320×240, deutlich schneller;
+# die Punkte sind relativ, die Steuerung bleibt gleich) und wie viele Hände gesucht werden
+HAND_SCALE = min(1.0, max(0.25, float(_env("SKYLLA_HAND_SCALE", "1.0"))))
+HAND_MAX = int(_env("SKYLLA_HAND_MAX", "2"))
 
 MODELS_DIR = ROOT / "models"
 HAND_MODEL = MODELS_DIR / "hand_landmarker.task"
