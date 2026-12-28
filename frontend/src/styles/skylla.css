@@ -1,0 +1,49 @@
+/* Skylla-eigene HUD-Elemente: Not-Stopp, Kamerarahmen
+   Farben kommen aus den Pallas-Theme-Variablen (index.css) */
+
+/* --- Not-Stopp --- */
+.estop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 18px;
+  border-radius: 8px;
+  border: 2px solid var(--color-danger);
+  background: rgba(255, 59, 92, 0.15);
+  color: var(--color-danger);
+  font-size: 0.8rem;
+  cursor: pointer;
+  box-shadow: 0 0 20px rgba(255, 59, 92, 0.25);
+  transition: all 0.15s ease;
+}
+.estop:hover { background: rgba(255, 59, 92, 0.3); box-shadow: 0 0 30px rgba(255, 59, 92, 0.5); }
+.estop:active { transform: scale(0.97); }
+.estop-key { font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.7; }
+.estop-latched {
+  background: var(--color-danger);
+  color: #fff;
+  animation: estop-blink 1s steps(2, start) infinite;
+}
+@keyframes estop-blink { to { box-shadow: 0 0 40px rgba(255, 59, 92, 0.9); } }
+
+/* --- Kamerarahmen mit HUD-Ecken --- */
+.camera-frame {
+  background: var(--color-bg-deep);
+  border: 1px solid var(--color-border);
+  border-radius: 4px;
+  overflow: hidden;
+}
+.camera-frame .corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--color-primary);
+  border-style: solid;
+  filter: drop-shadow(0 0 4px var(--color-primary));
+  pointer-events: none;
+}
+.camera-frame .tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; }
+.camera-frame .tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; }
+.camera-frame .bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; }
+.camera-frame .br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; }

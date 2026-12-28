@@ -1,0 +1,127 @@
+/* Skylla — Hauptstylesheet (Theme-Variablen 1:1 aus Pallas übernommen)
+   Themes: Eos 8 (Standard, themes/eos.css), HUD, HUD Dark, Dark — umschalten via data-theme auf <html> (useTheme) */
+
+@import "tailwindcss";
+@import "./styles/hud-components.css";
+@import "./styles/animations.css";
+@import "./styles/skylla.css";
+@import "./themes/eos.css";
+/* ============================================
+   Theme: HUD (Default) — Cyan-Glow, futuristisch
+   ============================================ */
+:root {
+  --color-primary: #00d4ff;
+  --color-primary-dim: #00d4ff80;
+  --color-primary-glow: 0 0 20px rgba(0, 212, 255, 0.3);
+  --color-primary-glow-strong: 0 0 30px rgba(0, 212, 255, 0.5);
+
+  --color-bg-deep: #0a0e17;
+  --color-bg-base: #0d1117;
+  --color-bg-surface: #141b27;
+  --color-bg-elevated: #1a2332;
+
+  --color-border: #1e2d3d;
+  --color-border-glow: #00d4ff30;
+
+  --color-text-primary: #e2e8f0;
+  --color-text-secondary: #8892a4;
+  --color-text-muted: #4a5568;
+
+  --color-success: #00ff88;
+  --color-danger: #ff3b5c;
+  --color-warning: #ffaa00;
+
+  --font-heading: 'Orbitron', monospace;
+  --font-body: 'Inter', system-ui, sans-serif;
+
+  --glow-opacity: 1;
+  --card-blur: 12px;
+
+  --color-hover-bg: rgba(0, 212, 255, 0.05);
+  --color-active-bg: rgba(0, 212, 255, 0.1);
+  --color-glow-soft: rgba(0, 212, 255, 0.1);
+  --color-glow-medium: rgba(0, 212, 255, 0.15);
+  --color-highlight-bg: rgba(0, 255, 255, 0.06);
+  --color-highlight-border: rgba(0, 255, 255, 0.3);
+  --color-highlight-strong: rgba(0, 255, 255, 0.5);
+  --color-highlight-glow: rgba(0, 255, 255, 0.15);
+}
+
+/* ============================================
+   Theme: Dark — Monochromes HUD (weiss/grau mit Glow)
+   ============================================ */
+[data-theme="dark"] {
+  --color-primary: #d0d4da;
+  --color-primary-dim: #d0d4da60;
+  --color-primary-glow: 0 0 15px rgba(208, 212, 218, 0.15);
+  --color-primary-glow-strong: 0 0 25px rgba(208, 212, 218, 0.25);
+
+  --color-bg-deep: #08080a;
+  --color-bg-base: #0c0c0e;
+  --color-bg-surface: #131316;
+  --color-bg-elevated: #1a1a1e;
+
+  --color-border: #2a2a2e;
+  --color-border-glow: #ffffff18;
+
+  --color-text-primary: #e8e8e8;
+  --color-text-secondary: #8a8a8a;
+  --color-text-muted: #505055;
+
+  --color-success: #4ade80;
+  --color-danger: #f87171;
+  --color-warning: #fbbf24;
+
+  --font-heading: "JetBrains Mono", "SF Mono", "Fira Code", monospace;
+
+  --glow-opacity: 0.5;
+  --card-blur: 0px;
+
+  --color-hover-bg: rgba(208, 212, 218, 0.05);
+  --color-active-bg: rgba(208, 212, 218, 0.1);
+  --color-glow-soft: rgba(208, 212, 218, 0.08);
+  --color-glow-medium: rgba(208, 212, 218, 0.12);
+  --color-highlight-bg: rgba(208, 212, 218, 0.06);
+  --color-highlight-border: rgba(208, 212, 218, 0.2);
+  --color-highlight-strong: rgba(208, 212, 218, 0.35);
+  --color-highlight-glow: rgba(208, 212, 218, 0.1);
+}
+
+/* ============================================
+   Theme: HUD Dark — Cyan-Glow auf schwarzem BG
+   ============================================ */
+[data-theme="hudDark"] {
+  --color-bg-deep: #0a0a0a;
+  --color-bg-base: #0f0f0f;
+  --color-bg-surface: #161616;
+  --color-bg-elevated: #1c1c1c;
+
+  --color-border: #1e2a2e;
+  --color-border-glow: #00d4ff20;
+
+  --color-hover-bg: rgba(0, 212, 255, 0.05);
+  --color-active-bg: rgba(0, 212, 255, 0.1);
+  --color-glow-soft: rgba(0, 212, 255, 0.1);
+  --color-glow-medium: rgba(0, 212, 255, 0.15);
+  --color-highlight-bg: rgba(0, 255, 255, 0.06);
+  --color-highlight-border: rgba(0, 255, 255, 0.3);
+  --color-highlight-strong: rgba(0, 255, 255, 0.5);
+  --color-highlight-glow: rgba(0, 255, 255, 0.15);
+}
+
+/* ============================================
+   Basis-Styles — Body, Scrollbar, Auswahl
+   ============================================ */
+body {
+  background-color: var(--color-bg-deep);
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--color-bg-deep); }
+::-webkit-scrollbar-thumb { background: var(--color-border); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--color-primary-dim); }
+
+::selection { background: rgba(0, 212, 255, 0.3); color: white; }
+[data-theme="dark"] ::selection { background: rgba(200, 205, 211, 0.25); }

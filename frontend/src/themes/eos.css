@@ -1,0 +1,196 @@
+/* Eos 8 — gleiches Design wie Pallas, Nous, Daedalus, Metis-Journal und Wandpanel
+   Ein Blauton (#5cbaf5) in Stufen auf fast schwarzem Grund, Bernstein nur für Auswahl
+   und Warnungen, Rot nur für Fehler und Stopp. Orbitron nur für den grossen Titel.
+   Eckig, dünne Linien, kein Glas, kein Leuchten um Karten. Boden: EosBackground.tsx
+   Aktiv über data-theme="eos" auf <html>. ":root[...]" schlägt die HUD-Werte auf :root. */
+
+/* ---------- Design-Tokens ---------- */
+:root[data-theme="eos"] {
+  --color-primary: #5cbaf5;
+  --color-primary-dim: rgba(92, 186, 245, 0.5);
+  --color-primary-glow: none;
+  --color-primary-glow-strong: none;
+
+  --color-bg-deep: #02060c;
+  --color-bg-base: #050b13;
+  --color-bg-surface: #07111a;
+  --color-bg-elevated: #0c1a26;
+  --color-bg-selected: #112534;
+
+  --color-border: #244a65;
+  --color-border-strong: #3a7296;
+  --color-border-glow: #3a7296;
+
+  --color-text-primary: #eaf4fc;
+  --color-text-secondary: #c7d0d8;
+  --color-text-muted: #aeb6be;
+
+  --color-success: #5cbaf5;    /* "in Ordnung" ist blau, kein Grün */
+  --color-danger: #ff8080;
+  --color-warning: #ffb65c;
+
+  --font-heading: 'Inter', system-ui, sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+  --card-blur: 0px;
+  color-scheme: dark;
+}
+
+/* Grund nur auf <html>: eine Farbe auf <body> läge über dem Boden (z-index -1) */
+:root[data-theme="eos"] { background-color: var(--color-bg-deep); }
+:root[data-theme="eos"] body {
+  background: transparent;
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="eos"] .hud-grid-bg { background-image: none; background: transparent; }
+:root[data-theme="eos"] ::selection { background: rgba(92, 186, 245, 0.35); color: #fff; }
+:root[data-theme="eos"] ::-webkit-scrollbar-thumb { border-radius: 0; }
+
+/* ---------- Karten ---------- */
+:root[data-theme="eos"] .hud-card,
+:root[data-theme="eos"] .hud-card:hover {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 0;
+  backdrop-filter: none;
+  box-shadow: none;
+}
+
+/* ---------- Titel ---------- */
+:root[data-theme="eos"] .hud-title {
+  font-family: var(--font-body);
+  font-weight: 600;
+  letter-spacing: 0;
+  text-transform: none;
+}
+:root[data-theme="eos"] .text-glow { color: var(--color-text-primary); text-shadow: none; }
+
+/* Grosser Titel: der einzige Ort für Orbitron (900, Grossbuchstaben, Chromverlauf) */
+:root[data-theme="eos"] .eos-title {
+  width: fit-content;
+  font-family: 'Orbitron', 'Arial Black', sans-serif;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: transparent !important;
+  background: linear-gradient(180deg, #ffffff 0%, #c7e6fa 38%, #387298 52%, #5cbaf5 68%, #ffffff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  text-shadow: none;
+  filter: drop-shadow(0 0 7px rgba(92, 186, 245, 0.4));
+}
+
+/* ---------- Buttons ---------- */
+:root[data-theme="eos"] .hud-btn {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  color: var(--color-primary);
+  font-family: var(--font-body);
+  font-size: 0.95rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  text-shadow: none;
+  box-shadow: none;
+}
+:root[data-theme="eos"] .hud-btn:hover { background: var(--color-bg-elevated); border-color: var(--color-primary); box-shadow: none; }
+:root[data-theme="eos"] .hud-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+:root[data-theme="eos"] .hud-btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: #02060c; font-weight: 600; }
+:root[data-theme="eos"] .hud-btn-primary:hover { background: #8accf8; border-color: #8accf8; }
+:root[data-theme="eos"] .hud-btn-danger { border-color: rgba(255, 128, 128, 0.5); color: var(--color-danger); }
+:root[data-theme="eos"] .hud-btn-danger:hover { background: rgba(255, 128, 128, 0.12); border-color: var(--color-danger); }
+
+/* Kleine Knöpfe (Hand, Kamera, Learn …): kompakt, aber gut lesbar */
+:root[data-theme="eos"] .hud-btn-sm {
+  background: var(--color-bg-surface);
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  color: var(--color-primary);
+  font-family: var(--font-body);
+  font-size: 0.8rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  padding: 4px 10px;
+}
+:root[data-theme="eos"] .hud-btn-sm:hover { background: var(--color-bg-elevated); border-color: var(--color-primary); }
+:root[data-theme="eos"] .hud-btn-sm.hud-btn-primary { background: var(--color-primary); border-color: var(--color-primary); color: #02060c; font-weight: 600; }
+:root[data-theme="eos"] .hud-btn-sm.hud-tab-active { background: var(--color-bg-selected); color: #fff; border-color: var(--color-border-strong); }
+
+/* Ausgewählt ohne Leuchten (der aktive Modus pulsierte im HUD-Design) */
+:root[data-theme="eos"] .animate-glow-pulse { animation: none; box-shadow: none; }
+
+/* Tastaturfokus: Bernstein */
+:root[data-theme="eos"] .hud-btn:focus-visible,
+:root[data-theme="eos"] .hud-btn-sm:focus-visible,
+:root[data-theme="eos"] .hud-tab:focus-visible { outline: 2px solid var(--color-warning); outline-offset: 2px; }
+
+/* ---------- Tabs ---------- */
+:root[data-theme="eos"] .hud-tab {
+  font-family: var(--font-body);
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0;
+  text-transform: none;
+  border-radius: 0;
+  border: 1px solid transparent;
+  color: var(--color-text-muted);
+}
+:root[data-theme="eos"] .hud-tab:hover { color: var(--color-text-secondary); background: rgba(92, 186, 245, 0.08); }
+:root[data-theme="eos"] .hud-tab-active,
+:root[data-theme="eos"] .hud-tab-active:hover { color: #fff; background: var(--color-bg-selected); border-color: var(--color-border-strong); }
+
+/* ---------- Eingaben ---------- */
+:root[data-theme="eos"] .hud-input {
+  background-color: var(--color-bg-base);   /* background-color, sonst verschwindet der Pfeil */
+  border: 1px solid var(--color-border-strong);
+  border-radius: 0;
+  color: var(--color-text-primary);
+  font-family: var(--font-body);
+}
+:root[data-theme="eos"] .hud-input:focus { outline: none; border-color: var(--color-primary); box-shadow: 0 0 0 1px var(--color-primary); }
+:root[data-theme="eos"] .hud-input::placeholder { color: var(--color-text-muted); }
+
+/* Gelenk-Regler */
+:root[data-theme="eos"] .hud-slider { border-radius: 0; background: var(--color-border); }
+:root[data-theme="eos"] .hud-slider::-webkit-slider-thumb { border-radius: 0; background: var(--color-primary); box-shadow: none; }
+:root[data-theme="eos"] .hud-slider::-moz-range-thumb { border-radius: 0; background: var(--color-primary); box-shadow: none; border: none; }
+
+/* ---------- Skylla: Not-Stopp und Kamera ---------- */
+/* Stopp: rot, immer sichtbar, eckig, ohne Leuchten */
+:root[data-theme="eos"] .estop {
+  border-radius: 0;
+  border: 1px solid var(--color-danger);
+  background: rgba(255, 128, 128, 0.12);
+  color: var(--color-danger);
+  font-family: var(--font-body);
+  font-weight: 600;
+  box-shadow: none;
+}
+:root[data-theme="eos"] .estop:hover { background: rgba(255, 128, 128, 0.22); box-shadow: none; }
+:root[data-theme="eos"] .estop-latched { background: var(--color-danger); color: #02060c; animation: none; }
+
+/* Kamerabild: dünner Rand, ohne Eckklammern, ohne Filter */
+:root[data-theme="eos"] .camera-frame { border-radius: 0; background: #02060c; border-color: var(--color-border); }
+:root[data-theme="eos"] .camera-frame .corner { display: none; }
+
+/* ---------- Boden mit weichem Horizont (EosBackground.tsx) ---------- */
+.eos-bg { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.eos-bg__sky {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 62% 78% at 50% 100%, rgba(92, 186, 245, 0.08), rgba(92, 186, 245, 0) 100%);
+}
+.eos-bg__floor {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  fill: none;
+  stroke: #5cbaf5;
+  stroke-opacity: 0.25;
+  /* Gegen den Horizont ausblenden, sonst flimmern die dichten Linien */
+  -webkit-mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.35) 70px, #000 224px);
+  mask-image: linear-gradient(180deg, transparent 0, rgba(0, 0, 0, 0.35) 70px, #000 224px);
+}

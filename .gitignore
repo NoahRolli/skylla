@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+outputs/
+# Modelle, Aufnahmen, Daten
+models/
+*.task
+*.pt
+*.onnx
+data/
+# Frontend
+frontend/node_modules/
+frontend/dist/
+.DS_Store
+# Logs, Build-Reste, Editor
+*.log
+*.tsbuildinfo
+frontend/.vite/
+.vscode/
+.idea/
+# Zugangsdaten nie ins Repo (auch ausserhalb von data/)
+auth.json
+*.key
+*.pem
