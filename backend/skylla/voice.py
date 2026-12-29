@@ -72,7 +72,8 @@ ALIASE = {
     "human": "person", "somebody": "person", "someone": "person", "people": "person",
     "headphones": "headphones", "pen": "pen",
 }
-ICH = {"me", "myself", "my hand", "hand", "my face", "face", "the hand", "my hands", "you me"}
+ICH = {"me", "myself", "my hand", "hand", "my face", "face", "the hand", "my hands",
+       "you me", "my head", "head", "my end", "my and"}
 
 
 @dataclass
