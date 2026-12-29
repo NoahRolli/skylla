@@ -22,6 +22,9 @@ from . import config
 # --- Werte aus follow_hand.py (Stand 23.12.2026) ---------------------------
 INVERT_PAN, INVERT_TILT, INVERT_LIFT, INVERT_REACH = True, False, False, False
 NUTZE_SCHULTER, NUTZE_REICHWEITE = True, True
+# Vor/zurück höchstens so viele Grad pro Kamerabild (30/s): 0.5 = 15°/s.
+# Vorher ohne Grenze: Hand am Start zu klein -> Arm schnellte nach vorne.
+REACH_MAX_SCHRITT = float(os.getenv("SKYLLA_REACH_STEP", "0.5"))
 LIFT_GAIN, REACH_GAIN = 0.08, 25.0
 ZIEL_GROESSE, GROESSE_TOTZONE = 0.22, 0.03
 LIFT_LIMIT, REACH_LIMIT = 35.0, 30.0
@@ -217,7 +220,8 @@ class Follow:
             self.groesse = roh if self.groesse is None else self.groesse + (roh - self.groesse) * 0.3
             fehler = ZIEL_GROESSE - self.groesse
             if abs(fehler) > GROESSE_TOTZONE:
-                neu = _clip(self.reach + REACH_GAIN * fehler * (-1 if INVERT_REACH else 1), REACH_LIMIT)
+                schritt = _clip(REACH_GAIN * fehler * (-1 if INVERT_REACH else 1), REACH_MAX_SCHRITT)
+                neu = _clip(self.reach + schritt, REACH_LIMIT)
                 dr, self.reach = neu - self.reach, neu
                 ziel["shoulder_lift.pos"] = _clip(ziel["shoulder_lift.pos"] + dr, LIFT_LIMIT + REACH_LIMIT)
                 ziel["elbow_flex.pos"] = max(ELBOW_MIN, min(ELBOW_MAX, ziel["elbow_flex.pos"] - 1.5 * dr))

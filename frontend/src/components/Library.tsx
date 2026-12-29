@@ -44,6 +44,7 @@ export default function Library({ onClose }: { onClose: () => void }) {
     return Object.entries(g).sort(([a], [b]) => a.localeCompare(b))
   }, [items])
   const item = items.find((i) => i.id === sel)
+  const gesicht = !!item?.id.startsWith('face-')
 
   const anlegen = () => run(async () => {
     const r = await post<{ id: string; items: Item[] }>('/api/library/item', neu)
@@ -148,9 +149,9 @@ export default function Library({ onClose }: { onClose: () => void }) {
               <>
                 <div className="flex items-center gap-3 flex-wrap">
                   <h3 className="hud-title text-lg">{item.name}</h3>
-                  <input className="hud-input !py-1 text-sm !w-56" list="lib-cats" defaultValue={item.category} key={item.id}
+                  {!gesicht && <input className="hud-input !py-1 text-sm !w-56" list="lib-cats" defaultValue={item.category} key={item.id}
                          onBlur={(e) => { if (e.target.value.trim() && e.target.value !== item.category) verschieben(e.target.value) }}
-                         title="Category" />
+                         title="Category" />}
                   <span className="text-xs flex-1" style={{ color: item.pos < GENUG ? 'var(--color-warning)' : 'var(--color-text-muted)' }}>
                     {item.pos < GENUG ? `${item.pos} examples – aim for ${GENUG}+: different angles, light, backgrounds`
                       : `${item.pos} examples – well covered`}
@@ -162,18 +163,23 @@ export default function Library({ onClose }: { onClose: () => void }) {
                     Background: these photos are never a match for any object – empty table, mat, wall, hands …
                   </p>
                 )}
-                <PhotoUploader onUpload={hochladen} busy={busy} />
+                {gesicht && (
+                  <p className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
+                    Face: upload whole photos (“All whole”) – Argos finds the face itself. Photos without a visible face are skipped.
+                  </p>
+                )}
+                <PhotoUploader onUpload={hochladen} busy={busy} onlyExamples={gesicht} />
                 <div className="flex flex-col gap-2">
                   <span className="text-sm hud-title">Examples ({photos.pos.length})</span>
                   {galerie('pos')}
                 </div>
-                <div className="flex flex-col gap-2">
+                {!gesicht && <div className="flex flex-col gap-2">
                   <span className="text-sm hud-title">Counter-examples ({photos.neg.length})</span>
                   <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                     Things that were mistaken for {item.name} (e.g. from “no, wrong”). They are never counted as a match.
                   </span>
                   {galerie('neg')}
-                </div>
+                </div>}
               </>
             )}
           </section>

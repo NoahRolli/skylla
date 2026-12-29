@@ -40,6 +40,7 @@ ARGOS_HOST=0.0.0.0
 ARGOS_TOKEN=<token>
 ARGOS_ALLOWED_IPS=127.0.0.1,::1,192.168.0.13
 DEVICE=cuda
+ARGOS_ALWAYS_SCAN=1        # eingelernte Gegenstände dauernd mitsuchen (GPU)
 ```
 
 Dann `scripts/install_service_linux.sh`. Firewall auf Thoth, falls UFW läuft:

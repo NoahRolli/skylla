@@ -26,6 +26,7 @@ from .vision import VisionService
 
 log = logging.getLogger("skylla.arm")
 WCH_VID = 0x1A86          # QinHeng CH343 auf dem Waveshare Bus-Servo-Adapter
+AUFRICHTEN_TEMPO = 40.0   # Grad pro Sekunde beim Aufrichten in die L-Stellung
 MAX_FEHLER = 5            # so viele Fehler in Folge -> Verbindung gilt als verloren
 
 
@@ -101,6 +102,7 @@ class ArmService:
         self.rest: dict[str, float] | None = None
         self.follow = Follow()
         self._ramp: Ramp | None = None
+        self._aufrichten: Ramp | None = None   # sanft in die L-Stellung (statt Sprung mit 120°/s)
         self._estop = False
         self._fails = 0
         self._tick_n = 0
@@ -160,10 +162,13 @@ class ArmService:
                     self._activate()
                 if self.mode not in ("halten", "folgen"):
                     self.target = l_pose(self.rest)
+                    weg = max(abs(self.target[k] - self.command[k]) for k in self.target)
+                    self._aufrichten = Ramp(dict(self.command), [(dict(self.target), max(1.5, weg / AUFRICHTEN_TEMPO))])
                 self.follow.reset()
                 self.mode, self._ramp = mode, None
                 self.selbst = selbst and mode == "folgen"
             elif mode == "parken":
+                self._aufrichten = None
                 if self.state != "aktiv":
                     return
                 mitte = dict(self.command)
@@ -351,6 +356,15 @@ class ArmService:
             obs = self.robot.get_observation()
             self.present = {k: float(obs[k]) for k in config.KEYS}
         if self.state != "aktiv":
+            return
+        if self._aufrichten is not None and self.mode in ("halten", "folgen"):
+            # Erst ruhig aufrichten, dann folgen (Hand/Gesicht zählen erst danach)
+            pose, fertig = self._aufrichten.pose()
+            self.command = pose
+            self.robot.send_action(self.command)
+            if fertig:
+                self._aufrichten = None
+                self.follow.reset()
             return
         if self.mode == "folgen":
             hand = self.vision.hand

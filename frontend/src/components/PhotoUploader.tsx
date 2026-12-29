@@ -30,9 +30,9 @@ function zuschneiden(img: HTMLImageElement, box: Box | null): string {
   return c.toDataURL('image/jpeg', 0.9)
 }
 
-interface Props { onUpload: (images: string[], kind: 'pos' | 'neg') => Promise<boolean>; busy: boolean }
+interface Props { onUpload: (images: string[], kind: 'pos' | 'neg') => Promise<boolean>; busy: boolean; onlyExamples?: boolean }
 
-export default function PhotoUploader({ onUpload, busy }: Props) {
+export default function PhotoUploader({ onUpload, busy, onlyExamples = false }: Props) {
   const [files, setFiles] = useState<File[]>([])
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [box, setBox] = useState<Box | null>(null)
@@ -100,7 +100,7 @@ export default function PhotoUploader({ onUpload, busy }: Props) {
                  onChange={(e) => { dazu(e.target.files); e.target.value = '' }} />
         </label>
         <button className={`hud-btn-sm ${kind === 'pos' ? 'hud-tab-active' : ''}`} onClick={() => setKind('pos')}>Examples</button>
-        <button className={`hud-btn-sm ${kind === 'neg' ? 'hud-tab-active' : ''}`} onClick={() => setKind('neg')}>Counter-examples</button>
+        {!onlyExamples && <button className={`hud-btn-sm ${kind === 'neg' ? 'hud-tab-active' : ''}`} onClick={() => setKind('neg')}>Counter-examples</button>}
         {files.length > 0 ? (
           <>
             <span className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{files.length} to crop</span>
