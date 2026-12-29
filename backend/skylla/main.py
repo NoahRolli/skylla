@@ -46,6 +46,7 @@ from pydantic import BaseModel
 from . import config
 from .arm import ArmError, ArmService, load_settings
 from .auth import COOKIE, LOOPBACK, SESSION_HOURS, Auth, client_ip
+from .kleis_grant import HEADER, valid_grant
 from .vision import VisionService
 from .voice import Whisper, decode_pcm, parse
 
@@ -111,6 +112,15 @@ def ip_allowed(host: str | None) -> bool:
     return config.HOST in LOOPBACK or (host or "") in config.ALLOWED_IPS
 
 
+def _panel_signed_in(headers) -> bool:
+    """Wandpanel: nach Face ID meldet Kleis es mit einem signierten Nachweis an."""
+    return valid_grant(headers.get(HEADER), "skylla", config.KLEIS_KEY_FILE)
+
+
+def _authed(token: str | None, headers) -> bool:
+    return auth.valid(token) or _panel_signed_in(headers)
+
+
 @app.middleware("http")
 async def guard(request: Request, call_next):
     host = request.client.host if request.client else None
@@ -118,7 +128,7 @@ async def guard(request: Request, call_next):
         return JSONResponse({"detail": "Access denied"}, status_code=403)
     path = request.url.path
     geschuetzt = path.startswith("/api/") and path not in OFFEN
-    if geschuetzt and not auth.valid(request.cookies.get(COOKIE)):
+    if geschuetzt and not _authed(request.cookies.get(COOKIE), request.headers):
         return JSONResponse({"detail": "Not logged in"}, status_code=401)
     response = await call_next(request)
     response.headers["X-Content-Type-Options"] = "nosniff"
@@ -163,7 +173,7 @@ def logout(response: Response):
 
 @app.get("/api/auth/check")
 def check(request: Request):
-    if not auth.valid(request.cookies.get(COOKIE)):
+    if not _authed(request.cookies.get(COOKIE), request.headers):
         raise HTTPException(status_code=401, detail="Not logged in")
     return {"ok": True, "auth": auth.enabled}
 
@@ -476,7 +486,8 @@ async def ws(socket: WebSocket):
     host = socket.client.host if socket.client else None
     origin = socket.headers.get("origin", "")
     same_origin = origin.split("://", 1)[-1] == socket.headers.get("host", "")
-    if (not ip_allowed(host) or not auth.valid(socket.cookies.get(COOKIE))
+    by_grant = _panel_signed_in(socket.headers)
+    if (not ip_allowed(host) or not (auth.valid(socket.cookies.get(COOKIE)) or by_grant)
             or (origin and not same_origin and config.HOST not in LOOPBACK)):
         await socket.close(code=4401)    # Frontend zeigt dann das Login
         return
@@ -487,7 +498,7 @@ async def ws(socket: WebSocket):
         n = 0
         while True:
             n += 1
-            if n % 50 == 0 and not auth.valid(token):   # Sitzung abgelaufen -> trennen (Totmann greift)
+            if n % 50 == 0 and not by_grant and not auth.valid(token):   # Sitzung abgelaufen (Panel bleibt offen)
                 await socket.close(code=4401)
                 break
             await socket.send_json(full_status())
