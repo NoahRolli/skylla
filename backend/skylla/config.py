@@ -32,6 +32,8 @@ TRUSTED_PROXIES = {ip.strip() for ip in _env("SKYLLA_TRUSTED_PROXIES", "").split
 ALLOWED_IPS = {ip.strip() for ip in _env("SKYLLA_ALLOWED_IPS", "127.0.0.1,::1").split(",") if ip.strip()}
 # Schlüssel für die Panel-Anmeldung über Kleis; fehlt die Datei, ist sie aus
 KLEIS_KEY_FILE = Path(_env("SKYLLA_KLEIS_KEY_FILE", "/etc/olymp/kleis-grant-skylla.key"))
+# Token, mit dem Metis (HA) Sprachbefehle schicken darf; hier liegt nur der SHA-256-Hash
+METIS_TOKEN_HASH_FILE = Path(_env("SKYLLA_METIS_TOKEN_HASH_FILE", str(ROOT / "data" / "metis-token.sha256")))
 
 # --- Arm --------------------------------------------------------------------
 ROBOT_ID = _env("SKYLLA_ROBOT_ID", "noah_follower")

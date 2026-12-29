@@ -46,6 +46,9 @@ from pydantic import BaseModel
 from . import config
 from .arm import ArmError, ArmService, load_settings
 from .auth import COOKIE, LOOPBACK, SESSION_HOURS, Auth, client_ip
+import hashlib
+import hmac
+
 from .kleis_grant import HEADER, valid_grant
 from .vision import VisionService
 from .voice import Whisper, decode_pcm, parse
@@ -60,7 +63,7 @@ arm = ArmService(vision)
 whisper = Whisper()
 viewers = 0
 letzter_zuschauer = 0.0
-WACH_NACHLAUF = float(os.getenv("SKYLLA_WAKE_GRACE", "15"))   # s wach bleiben nach dem letzten Browser
+WACH_NACHLAUF = float(os.getenv("SKYLLA_WAKE_GRACE", "7"))   # s wach bleiben nach dem letzten Browser
 
 
 def wach() -> bool:
@@ -117,8 +120,23 @@ def _panel_signed_in(headers) -> bool:
     return valid_grant(headers.get(HEADER), "skylla", config.KLEIS_KEY_FILE)
 
 
+def _metis_signed_in(headers) -> bool:
+    """Metis (HA) schickt Sprachbefehle mit einem eigenen Bearer-Token; hier liegt nur dessen Hash."""
+    value = headers.get("authorization", "")
+    if not value.startswith("Bearer "):
+        return False
+    try:
+        want = config.METIS_TOKEN_HASH_FILE.read_text().strip()
+    except OSError:
+        return False
+    if len(want) != 64:
+        return False
+    got = hashlib.sha256(value[7:].strip().encode()).hexdigest()
+    return hmac.compare_digest(got, want)
+
+
 def _authed(token: str | None, headers) -> bool:
-    return auth.valid(token) or _panel_signed_in(headers)
+    return auth.valid(token) or _panel_signed_in(headers) or _metis_signed_in(headers)
 
 
 @app.middleware("http")
