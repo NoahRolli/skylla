@@ -50,7 +50,10 @@ ABKLINGEN = 0.85               # Ablage pro Bild verkleinern (Arm bewegt sich sc
 NUTZE_ELLBOGEN = True
 ELBOW_GAIN = 0.10
 INVERT_ELBOW = os.getenv("SKYLLA_INVERT_ELBOW", "0") == "1"
-ELBOW_MIN, ELBOW_MAX = -60.0, 40.0        # Grad um die L-Stellung (negativ = Unterarm hoch)
+# Grad um die L-Stellung (negativ = Unterarm hoch). Positiv = Unterarm runter: begrenzt, sonst sackt
+# der Arm beim Folgen zu weit ab. Anpassbar mit SKYLLA_ELBOW_DOWN in .env.
+ELBOW_MIN = -60.0
+ELBOW_MAX = float(os.getenv("SKYLLA_ELBOW_DOWN", "15"))
 # Suchen: so lange nichts gesehen -> langsam schwenken
 # Suchmuster wie ein Rasenmäher in Spalten: in einer Spalte von unten nach oben (bzw. oben
 # nach unten) schauen, dann ein Stück zur Seite, nächste Spalte in Gegenrichtung.
