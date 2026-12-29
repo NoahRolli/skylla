@@ -25,6 +25,8 @@ NUTZE_SCHULTER, NUTZE_REICHWEITE = True, True
 # Vor/zurück höchstens so viele Grad pro Kamerabild (30/s): 0.5 = 15°/s.
 # Vorher ohne Grenze: Hand am Start zu klein -> Arm schnellte nach vorne.
 REACH_MAX_SCHRITT = float(os.getenv("SKYLLA_REACH_STEP", "0.5"))
+# Zurück darf schneller gehen als vor: kommt die Hand nah, weicht der Arm zügig aus (30°/s)
+REACH_ZURUECK_SCHRITT = float(os.getenv("SKYLLA_REACH_BACK_STEP", "1.0"))
 LIFT_GAIN, REACH_GAIN = 0.08, 25.0
 ZIEL_GROESSE, GROESSE_TOTZONE = 0.22, 0.03
 LIFT_LIMIT, REACH_LIMIT = 35.0, 30.0
@@ -54,6 +56,8 @@ INVERT_ELBOW = os.getenv("SKYLLA_INVERT_ELBOW", "0") == "1"
 # der Arm beim Folgen zu weit ab. Anpassbar mit SKYLLA_ELBOW_DOWN in .env.
 ELBOW_MIN = -60.0
 ELBOW_MAX = float(os.getenv("SKYLLA_ELBOW_DOWN", "15"))
+# Zurückweichen (Hand nah an der Kamera) braucht den Ellbogen weiter unten: dafür gilt die alte Grenze
+ELBOW_REACH_MAX = 40.0
 # Suchen: so lange nichts gesehen -> langsam schwenken
 # Suchmuster wie ein Rasenmäher in Spalten: in einer Spalte von unten nach oben (bzw. oben
 # nach unten) schauen, dann ein Stück zur Seite, nächste Spalte in Gegenrichtung.
@@ -223,11 +227,12 @@ class Follow:
             self.groesse = roh if self.groesse is None else self.groesse + (roh - self.groesse) * 0.3
             fehler = ZIEL_GROESSE - self.groesse
             if abs(fehler) > GROESSE_TOTZONE:
-                schritt = _clip(REACH_GAIN * fehler * (-1 if INVERT_REACH else 1), REACH_MAX_SCHRITT)
+                roh_schritt = REACH_GAIN * fehler * (-1 if INVERT_REACH else 1)
+                schritt = max(-REACH_ZURUECK_SCHRITT, min(REACH_MAX_SCHRITT, roh_schritt))
                 neu = _clip(self.reach + schritt, REACH_LIMIT)
                 dr, self.reach = neu - self.reach, neu
                 ziel["shoulder_lift.pos"] = _clip(ziel["shoulder_lift.pos"] + dr, LIFT_LIMIT + REACH_LIMIT)
-                ziel["elbow_flex.pos"] = max(ELBOW_MIN, min(ELBOW_MAX, ziel["elbow_flex.pos"] - 1.5 * dr))
+                ziel["elbow_flex.pos"] = max(ELBOW_MIN, min(ELBOW_REACH_MAX, ziel["elbow_flex.pos"] - 1.5 * dr))
                 ziel["wrist_flex.pos"] = _clip(ziel["wrist_flex.pos"] + 0.5 * dr, TILT_LIMIT)
 
     def _nachfuehren(self, ziel: dict[str, float]) -> None:
