@@ -5,7 +5,7 @@ Skylla fragt dann Argos statt MediaPipe direkt – die Schnittstelle (HandResult
 bleibt gleich, darum kennt der Rest von Skylla MediaPipe nicht.
 
 Die Kamera wird bei Fehlern automatisch neu geöffnet (Arm aus- und eingesteckt).
-Ruhemodus: Liefert wach() False (niemand schaut zu, Arm nicht aktiv), wird die Kamera
+Ruhemodus: Liefert wach() False (niemand schaut zu, Arm folgt nicht), wird die Kamera
 geschlossen und es läuft keine Erkennung – Skylla braucht dann fast keine Rechenzeit.
 """
 from __future__ import annotations

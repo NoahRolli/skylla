@@ -75,6 +75,18 @@ def load_settings() -> dict:
         return {}
 
 
+def _load_limits() -> dict[str, tuple[float, float]]:
+    """Harte Gelenkgrenzen: sichere Standardwerte aus config, überschrieben von den
+    selbst abgemessenen Tischgrenzen in settings.json ("limits": {key: [lo, hi]})."""
+    grenzen = {k: tuple(v) for k, v in config.LIMITS.items()}
+    for k, lohi in load_settings().get("limits", {}).items():
+        if k in grenzen and isinstance(lohi, (list, tuple)) and len(lohi) == 2:
+            lo, hi = float(lohi[0]), float(lohi[1])
+            if lo < hi:
+                grenzen[k] = (lo, hi)
+    return grenzen
+
+
 def _load_rest() -> dict[str, float] | None:
     try:
         data = json.loads(REST_FILE.read_text())
@@ -112,6 +124,7 @@ class ArmService:
         self.target_label: str | None = None      # None = Noahs Gesicht folgen, sonst Objektklasse
         self.target_members: set[str] = set()     # Gegenstände, die als Ziel zählen (Kategorie: mehrere)
         self.search_elbow = float(load_settings().get("search_elbow2", SUCH_ELLBOGEN))  # Suchhöhe
+        self.limits = _load_limits()           # harte Gelenkgrenzen (Tischgrenzen aus settings.json)
         self.selbst = False                       # True = arbeitet selbst (Suche), Hände zählen nicht
         self._stop = threading.Event()
         self._thread = threading.Thread(target=self._run, name="arm", daemon=True)
@@ -308,9 +321,59 @@ class ArmService:
         with self.lock:
             if self.mode != "halten":
                 raise ArmError("Joints can only be set in Hold mode")
+            if key not in self.limits:
+                raise ArmError(f"Unknown joint: {key}")
+            lo, hi = self.limits[key]
+            self.target[key] = max(lo, min(hi, float(value)))
+
+    def set_limit(self, key: str, side: str) -> None:
+        """Tischgrenze setzen: die aktuelle Ist-Position wird neue Unter- (min) oder Obergrenze
+        (max). Nur im Zustand "bereit" – dann ist das Drehmoment aus und du führst das Gelenk
+        von Hand bis kurz vor den Tisch, bevor du speicherst."""
+        with self.lock:
             if key not in config.LIMITS:
                 raise ArmError(f"Unknown joint: {key}")
-            self.target[key] = config.clamp(key, value)
+            if side not in ("min", "max"):
+                raise ArmError("side must be min or max")
+            if self.state != "bereit":
+                raise ArmError("Set limits in Ready: torque is off, guide the joint by hand first")
+            ist = round(float(self.present[key]), 1)
+            lo, hi = self.limits[key]
+            neu = (ist, hi) if side == "min" else (lo, ist)
+            if neu[0] >= neu[1]:
+                raise ArmError("Lower limit must stay below the upper limit")
+            self.limits[key] = neu
+            self._persist_limits()
+            self.error = ""
+
+    def reset_limit(self, key: str) -> None:
+        """Tischgrenze eines Gelenks auf den sicheren Standard aus config zurücksetzen."""
+        with self.lock:
+            if key not in config.LIMITS:
+                raise ArmError(f"Unknown joint: {key}")
+            self.limits[key] = tuple(config.LIMITS[key])
+            self._persist_limits()
+            self.error = ""
+
+    def _persist_limits(self) -> None:
+        """Nur die vom Standard abweichenden Grenzen in settings.json ablegen."""
+        abweichend = {k: [lo, hi] for k, (lo, hi) in self.limits.items()
+                      if (lo, hi) != tuple(config.LIMITS[k])}
+        _save_settings({"limits": abweichend})
+
+    def _clamp(self, pose: dict[str, float]) -> None:
+        """Jeden Gelenkwert hart in die Grenze zwingen (in place) – letzte Sicherung vor dem Arm."""
+        for k in pose:
+            lo, hi = self.limits.get(k, config.LIMITS.get(k, (-1e9, 1e9)))
+            if pose[k] < lo:
+                pose[k] = lo
+            elif pose[k] > hi:
+                pose[k] = hi
+
+    def _send(self, pose: dict[str, float]) -> None:
+        """Pose hart begrenzen und an den Arm schicken – der einzige Weg zu den Motoren."""
+        self._clamp(pose)
+        self.robot.send_action(pose)
 
     def status(self) -> dict:
         with self.lock:
@@ -328,6 +391,7 @@ class ArmService:
                 "grip_pct": round(self.follow.greif_prozent),
                 "can_restart": self.state != "aktiv" and not self._estop,
                 "rest_saved": REST_FILE.exists(),
+                "limits": {k: list(v) for k, v in self.limits.items()},
             }
 
     # ===== Thread ======================================================
@@ -361,7 +425,7 @@ class ArmService:
             # Erst ruhig aufrichten, dann folgen (Hand/Gesicht zählen erst danach)
             pose, fertig = self._aufrichten.pose()
             self.command = pose
-            self.robot.send_action(self.command)
+            self._send(self.command)
             if fertig:
                 self._aufrichten = None
                 self.follow.reset()
@@ -376,7 +440,7 @@ class ArmService:
         if self.mode == "parken" and self._ramp is not None:
             pose, fertig = self._ramp.pose()
             self.command = pose
-            self.robot.send_action(self.command)
+            self._send(self.command)
             angekommen = all(abs(self.present[k] - self.rest[k]) < 4.0 for k in self.rest)
             if fertig and angekommen:
                 self._torque_off()
@@ -389,7 +453,7 @@ class ArmService:
                 log.warning(self.error)
             return
         smooth_step(self.command, self.target)
-        self.robot.send_action(self.command)
+        self._send(self.command)
 
     # ===== Hilfsfunktionen (Lock wird gehalten) ===============================
     def _try_connect(self) -> None:

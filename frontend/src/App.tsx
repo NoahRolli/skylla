@@ -90,7 +90,8 @@ function SidePanels({ status, send }: { status: Status | null; send: ReturnType<
       <div className="flex-1 min-h-0 overflow-y-auto">
         {tab === 'argos'
           ? <ArgosPanel status={status} onTarget={(label) => send('/api/target', { label })} />
-          : <JointPanel status={status} onJoint={(key, value) => send('/api/joint', { key, value })} />}
+          : <JointPanel status={status} onJoint={(key, value) => send('/api/joint', { key, value })}
+                        onLimit={(key, side) => send('/api/limit', { key, side })} />}
       </div>
     </div>
   )

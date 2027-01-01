@@ -17,6 +17,7 @@ export interface Status {
   target: Record<string, number>
   following: boolean
   rest_saved: boolean
+  limits?: Record<string, [number, number]>
   gripping: boolean
   grip_pct: number
   source: 'hand' | 'gesicht' | 'objekt' | 'suche' | '-'
@@ -35,6 +36,7 @@ export interface Status {
     can_undo: boolean
   }
   viewers: number
+  overhead?: { available: boolean; ok: boolean; error: string }
   camera: {
     ok: boolean; index: number; fps: number; error: string; gesture: string; hand: boolean
     list: { index: number; name: string; arm: boolean }[]

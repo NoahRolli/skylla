@@ -8,6 +8,7 @@ Endpunkte
   GET  /api/status          Zustand, Modus, Gelenke, Kamera
   WS   /ws                  Status live (10 Hz); offene Verbindung = jemand schaut zu
   GET  /api/stream.mjpg     Kamerabild mit Hand-Overlay
+  GET  /api/overhead.mjpg   Kamera von oben (ohne Erkennung)
   POST /api/estop           NOT-STOPP: sofort Drehmoment aus
   POST /api/estop/reset     Not-Stopp quittieren
   POST /api/mode            {"mode": "halten" | "folgen" | "parken"}
@@ -49,7 +50,9 @@ from .auth import COOKIE, LOOPBACK, SESSION_HOURS, Auth, client_ip
 import hashlib
 import hmac
 
+from .daedalus import DaedalusPush
 from .kleis_grant import HEADER, valid_grant
+from .overhead import OverheadCamera
 from .vision import VisionService
 from .voice import Whisper, decode_pcm, parse
 
@@ -60,6 +63,7 @@ auth = Auth()                 # bricht ab, wenn Skylla offen lauscht und kein Pa
 vision = VisionService()
 vision.hand_select = load_settings().get("hand", "beide")
 arm = ArmService(vision)
+daedalus = DaedalusPush(arm)   # Stellung ans 3D-Modell der Wohnung (nur Anzeige)
 whisper = Whisper()
 viewers = 0
 letzter_zuschauer = 0.0
@@ -68,22 +72,30 @@ WACH_NACHLAUF = float(os.getenv("SKYLLA_WAKE_GRACE", "7"))   # s wach bleiben na
 
 def wach() -> bool:
     """Ruhemodus: Kamera und Bilderkennung laufen nur, wenn jemand die Seite offen hat
-    oder der Arm aktiv ist (plus kurzer Nachlauf, damit Neuladen die Kamera nicht neu startet)."""
-    return viewers > 0 or arm.state == "aktiv" or time.monotonic() - letzter_zuschauer < WACH_NACHLAUF
+    oder der Arm folgt bzw. sucht (plus kurzer Nachlauf, damit Neuladen die Kamera nicht neu startet).
+    Blosses Halten zählt nicht: dafür braucht der Arm kein Bild."""
+    folgt = arm.state == "aktiv" and arm.mode == "folgen"
+    return viewers > 0 or folgt or time.monotonic() - letzter_zuschauer < WACH_NACHLAUF
 
 
 vision.wach = wach
+overhead = OverheadCamera()     # Kamera von oben, gleiche Ruhe-Regel
+overhead.wach = wach
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     vision.start()
+    overhead.start()
     arm.start()
+    daedalus.start()
     log.info("Skylla läuft auf http://%s:%d", config.HOST, config.HTTP_PORT)
     watcher = asyncio.create_task(restart_on_camera_change())
     yield
     watcher.cancel()
     await asyncio.to_thread(arm.stop)      # parkt sanft, falls aktiv
+    daedalus.stop()
+    await asyncio.to_thread(overhead.stop)
     await asyncio.to_thread(vision.stop)
 
 
@@ -205,6 +217,7 @@ def full_status() -> dict:
                    "hand_side": h.side, "hand_select": vision.hand_select}
     s["viewers"] = viewers
     s["camera"]["sleeping"] = vision.sleeping
+    s["overhead"] = overhead.status()
     r = vision.argos.result
     s["argos"] = {
         "faces": [{"name": f.label, "sim": round(f.conf, 2), "known": f.known} for f in r.faces],
@@ -230,6 +243,11 @@ class ModeIn(BaseModel):
 class JointIn(BaseModel):
     key: str
     value: float
+
+
+class LimitIn(BaseModel):
+    key: str
+    side: str          # "min" | "max" (Ist-Position als Grenze) oder "reset" (Standard)
 
 
 class CameraIn(BaseModel):
@@ -397,6 +415,13 @@ def post_joint(body: JointIn):
     return _run(arm.set_joint, body.key, body.value)
 
 
+@app.post("/api/limit")
+def post_limit(body: LimitIn):
+    if body.side == "reset":
+        return _run(arm.reset_limit, body.key)
+    return _run(arm.set_limit, body.key, body.side)
+
+
 @app.post("/api/hand")
 def post_hand(body: HandIn):
     return _run(arm.set_hand, body.hand)
@@ -490,9 +515,20 @@ def post_voice_text(body: VoiceTextIn):
 
 @app.get("/api/stream.mjpg")
 async def stream():
+    return _mjpeg(vision.latest_jpeg)
+
+
+@app.get("/api/overhead.mjpg")
+async def overhead_stream():
+    if not overhead.available:
+        raise HTTPException(status_code=404, detail="No top camera on this computer")
+    return _mjpeg(overhead.latest_jpeg)
+
+
+def _mjpeg(latest) -> StreamingResponse:
     async def frames():
         while True:
-            jpg = await asyncio.to_thread(vision.latest_jpeg, 1.0)
+            jpg = await asyncio.to_thread(latest, 1.0)
             if jpg:
                 yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + jpg + b"\r\n"
     return StreamingResponse(frames(), media_type="multipart/x-mixed-replace; boundary=frame")
