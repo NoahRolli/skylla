@@ -4,6 +4,10 @@ Control panel for my SO-101 robot arm. The arm follows my hand or face, searches
 for objects, listens to voice commands and can be moved joint by joint in the
 browser. Everything runs at home, without a cloud.
 
+![Skylla with the view from above and the joint sliders](docs/images/control.png)
+
+*Sample pictures: the interface is real, the camera images show a drawn 3D desk.*
+
 > **Safety first:** The emergency stop in the interface (or the space bar) cuts the
 > torque of all motors at once. The arm then drops. The real emergency stop is the
 > 12 V plug.
@@ -49,6 +53,12 @@ hand control still works.
 | **Follow** | Index finger out: follows the hand. Any other hand pose controls the gripper, an open hand opens it. Without a hand it follows my face or a chosen object |
 | **Search** | Looks around for an object by itself and points at it. I answer "yes" or "no", and it learns from that |
 | **Park** | Folds down gently and switches the torque off |
+
+![Skylla has found a mug and asks if it is the right one](docs/images/search.png)
+
+New objects are taught with a few photos in the library:
+
+![Library with examples and counterexamples](docs/images/library.png)
 
 ## Voice commands
 
