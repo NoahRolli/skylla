@@ -1,180 +1,140 @@
 # Skylla
 
-Ein SO-101-Roboterarm mit Handgelenk-Kamera, gesteuert über ein Web-Steuerpult im HUD-Stil.
-Skylla läuft lokal, ohne Cloud. Der Arm wird erkannt, sobald er eingesteckt und eingeschaltet ist.
+Control panel for my SO-101 robot arm. The arm follows my hand or face, searches
+for objects, listens to voice commands and can be moved joint by joint in the
+browser. Everything runs at home, without a cloud.
 
-> **Sicherheit zuerst:** Der Not-Stopp im Interface (oder die Leertaste) schaltet sofort das Drehmoment aller Motoren ab.
-> Der Arm fällt dann in sich zusammen. Der eigentliche Not-Aus bleibt der 12-V-Stecker.
-
----
+> **Safety first:** The emergency stop in the interface (or the space bar) cuts the
+> torque of all motors at once. The arm then drops. The real emergency stop is the
+> 12 V plug.
 
 ## Hardware
 
-| Teil | Details |
+| Part | Details |
 |---|---|
-| Arm | SO-101 Follower (LeRobot / Hugging Face), gedruckt in PLA, orange |
-| Servos | 6× Feetech STS3215, 12 V (≈ 30 kg·cm), Bus-Servos mit IDs 1–6 |
-| Steuerplatine | Waveshare Bus Servo Adapter (USB-C, CH343), Jumper auf **B** |
-| Netzteil | 12 V DC (C5-Kabel mit CH-Stecker) |
-| Kamera | USB-Kamera am Handgelenk |
-| Greifer (geplant) | ParaFlex-Greifer: weiche Finger aus TPU, Rest aus PETG |
-| Rechner | MacBook Air M3. Später ein eigener Raspberry Pi 5 am Arm, gerechnet wird auf Thoth |
+| Arm | SO-101 follower (LeRobot / Hugging Face), 3D-printed, orange |
+| Servos | 6 × Feetech STS3215, 12 V, bus servos with IDs 1 to 6 |
+| Controller board | Waveshare Bus Servo Adapter (USB-C, CH343), jumper on **B** |
+| Computer | Raspberry Pi 5, 4 GB, next to the arm |
+| Wrist camera | USB camera, used for following and searching |
+| Top camera | Raspberry Pi Camera Module 3 Wide, looks down on the workspace |
+| Gripper (being printed) | ParaFlex with soft TPU fingers, plus a distance sensor (VL53L1X) above the wrist camera |
 
-Gelenke: `shoulder_pan` (Basis), `shoulder_lift` (Schulter), `elbow_flex` (Ellbogen),
-`wrist_flex` (Handgelenk), `wrist_roll` (Drehung), `gripper` (Greifer).
-Die Winkel sind in Grad angegeben, 0° ist jeweils die Mitte des kalibrierten Bereichs. Der Greifer geht von 0 bis 100 %.
-Die Traglast beträgt realistisch etwa 150 g, kurzzeitig mehr.
+Joints: `shoulder_pan`, `shoulder_lift`, `elbow_flex`, `wrist_flex`, `wrist_roll`
+in degrees, `gripper` from 0 to 100 %. The arm lifts about 150 g.
 
-## Architektur
+## How it works
 
-```
-skylla/
-├── backend/skylla/      FastAPI-Dienst, das einzige Programm, das mit dem Arm spricht
-│   ├── arm.py           Verbindung, Auto-Erkennung, Zustände, Not-Stopp, Modi (30 Hz)
-│   ├── modes.py         Bewegungslogik: L-Stellung, Hand folgen, sanftes Parken
-│   ├── vision.py        Kamera und Hand-Tracking (MediaPipe), wechselt später nach Argos
-│   ├── argos_bridge.py  Verbindung zum Argos-Dienst (Gesichter, Objekte, Bibliothek) über HTTP
-│   ├── auth.py          Login (bcrypt + JWT-Cookie), Passwort setzen: python -m skylla.auth set
-│   ├── cameras.py       Kameras mit Namen finden, Armkamera automatisch wählen
-│   ├── config.py        Einstellungen aus .env
-│   └── main.py          REST, WebSocket und Kamerastream, liefert auch das Frontend aus
-├── frontend/            React, TypeScript, Vite und Tailwind (Pallas-HUD-Theme)
-├── service/             Hintergrunddienst für macOS (launchd)
-├── docs/                Fernzugriff über Caddy/WireGuard
-├── scripts/             frühe Testskripte (Kalibrier- und Bewegungstests)
-└── models/              Modelldateien (gitignored)
+```mermaid
+flowchart LR
+    browser[Browser or wall panel] -- HTTPS --> skylla
+    metis[Metis<br/>voice assistant] -- text command --> skylla
+    skylla["<b>Skylla</b><br/>on the Raspberry Pi"] -- USB --> arm[SO-101]
+    cams[Wrist and top camera] --> skylla
+    skylla <-- images, results --> argos[Argos<br/>image recognition]
+    skylla -- audio --> whisper[Whisper<br/>speech to text]
+    skylla -- joint angles --> daedalus[Daedalus<br/>3D model of the flat]
 ```
 
-**Zustände des Arms:**
+Skylla is the only program that talks to the arm. It finds the arm by itself as
+soon as it is plugged in and powered. It contains no image recognition: that is
+[Argos](https://github.com/NoahRolli/argos), a separate service. Without Argos,
+hand control still works.
 
-| Zustand | Bedeutung |
+## Modes
+
+| Mode | What the arm does |
 |---|---|
-| `kein_usb` | Der Arm ist nicht eingesteckt |
-| `kein_strom` | USB ist da, aber die Motoren antworten nicht (12 V aus oder Port belegt) |
-| `bereit` | Verbunden, das Drehmoment ist aus und der Arm ist locker |
-| `aktiv` | Der Arm hält oder bewegt sich |
-| `notstopp` | Not-Stopp ausgelöst. Bleibt bestehen, bis jemand quittiert, auch nach dem Aus- und Einstecken |
+| **Hold** | Stands up and holds its position. Each joint can be set with a slider |
+| **Follow** | Index finger out: follows the hand. Any other hand pose controls the gripper, an open hand opens it. Without a hand it follows my face or a chosen object |
+| **Search** | Looks around for an object by itself and points at it. I answer "yes" or "no", and it learns from that |
+| **Park** | Folds down gently and switches the torque off |
 
-Der Dienst prüft jede Sekunde, ob der Arm da ist, und verbindet sich danach automatisch.
+## Voice commands
 
-**Modi:**
+In English, through the microphone button or through my voice assistant
+[Metis](https://github.com/NoahRolli/metis):
 
-- **Halten:** Der Arm richtet sich in die L-Stellung auf. Mit den Reglern stellst du die Gelenke einzeln.
-- **Folgen:** Handsteuerung mit einer Hand. Zeigefinger ausgestreckt = der Arm folgt der Hand. Jede andere Haltung = Greifen: Der Abstand zwischen Daumen und den übrigen Fingern steuert den Greifer stufenlos (offene Hand = auf, Faust = zu), der Arm bleibt dabei stehen. Ist 1,5 s lang keine Hand im Bild, folgt Skylla deinem Gesicht (Argos erkennt dich) oder einem im Interface gewählten Objekt. Die Hand hat immer Vorrang. In der Argos-Karte öffnest du mit „Lernen“ einen Bereich, in dem du per Schnappschuss neue Gesichter oder eigene Gegenstände (z. B. „Schraubenzieher“) in Argos einlernst; gelernte Gegenstände kannst du danach als Ziel wählen. Welche Hand steuert (links, rechts oder beide), stellst du im Interface ein – praktisch, wenn du mit der anderen Hand filmst. Die Einstellung bleibt gespeichert.
-- **Parken:** Der Arm fährt erst in die Mitte, legt sich dann sanft hin und schaltet danach das Drehmoment ab.
+`follow my hand` · `find the scissors` · `stop` · `park` · `open the gripper` ·
+`higher` · `lower` · `yes` / `no` · `emergency stop`
 
-**Totmann:** Schliesst du den letzten Browser-Tab, hört der Arm auf zu folgen und bleibt stehen.
+## Safety
 
-**Vision und Argos:** Die Bilderkennung ist **Argos**, ein eigenes Projekt, das als eigener Dienst läuft
-(Gesichter, Objekte mit YOLO, eingelernte und frei gesuchte Gegenstände, Bibliothek mit Fotos).
-Skylla enthält keine Erkennung, sondern schickt Argos ~8 Kamerabilder pro Sekunde über HTTP
-(`SKYLLA_ARGOS_URL`, Standard `http://127.0.0.1:8020`) und bekommt Gesichter und Objekte zurück.
-So können auch andere Roboter und Kameras denselben Dienst nutzen, und Argos kann später auf Thoth laufen.
-Läuft Argos nicht, funktioniert die Handsteuerung trotzdem. Das Hand-Tracking liegt vorerst in `vision.py`.
+- **Dead man's switch:** when the last browser closes, the arm stops following.
+- **Joint limits:** every movement is limited before it reaches the motors. The
+  limits can be taught by hand, for example so that the arm never hits the table.
+- **Gentle stop:** when the service stops, the arm parks first.
+- **Cameras sleep:** both run only while the page is open or the arm follows or searches.
+- **Login:** bcrypt, lockout after failed attempts, `HttpOnly` cookie. The emergency
+  stop works without a login because it only leads to the safe state.
+- **Network:** reachable at home or by VPN only, through a reverse proxy.
+  Other devices get an error.
 
-## Installation (macOS, Apple Silicon)
+## Project structure
 
-Skylla nutzt die venv von LeRobot (Python 3.12).
+```text
+backend/skylla/   FastAPI service
+  arm.py            connection, states, modes, limits, emergency stop
+  modes.py          movement: stand up, follow, search, park
+  vision.py         wrist camera and hand tracking (MediaPipe)
+  overhead.py       top camera
+  argos_bridge.py   connection to Argos
+  voice.py          speech to text and commands
+  daedalus.py       sends the joint angles to the 3D model (display only)
+  main.py           REST, WebSocket, camera streams, serves the frontend
+frontend/         React, TypeScript, Vite, Tailwind CSS
+service/          background service for Linux and macOS
+scripts/          setup, joint test, early experiments
+docs/             setup on the Pi, access through the proxy (German)
+```
+
+## Setup on a Raspberry Pi 5
+
+Raspberry Pi OS Lite, 64-bit. `<pi>` is the SSH name of the Pi.
 
 ```bash
-# Backend-Abhängigkeiten
-source ~/vsCode/lerobot/.venv/bin/activate
-pip install -r ~/vsCode/skylla/backend/requirements.txt
-
-# Konfiguration
-cd ~/vsCode/skylla && cp .env.example .env
-
-# Frontend bauen
-cd frontend && npm install && npm run build
-```
-
-Kalibrierung (nur einmal, mit LeRobot): `lerobot-calibrate --robot.type=so101_follower --robot.port=<port> --robot.id=noah_follower`
-
-## Raspberry Pi 5 (Linux)
-
-Raspberry Pi OS Lite 64-bit, Benutzer `prometheus`, feste IP 192.168.0.13.
-
-```bash
-# auf dem Pi
+# on the Pi
 git clone https://github.com/NoahRolli/skylla.git ~/skylla
-~/skylla/scripts/setup-pi.sh            # venv (Python 3.12), LeRobot, Pakete, Gruppen dialout/video
+~/skylla/scripts/setup-pi.sh
 
-# auf dem Mac: Kalibrierung und gebautes Frontend rüberkopieren
-ssh prometheus@192.168.0.13 'mkdir -p ~/.cache/huggingface/lerobot'
-scp -r ~/.cache/huggingface/lerobot/calibration prometheus@192.168.0.13:.cache/huggingface/lerobot/
-scp -r ~/vsCode/skylla/frontend/dist prometheus@192.168.0.13:skylla/frontend/
+# on the computer where the arm was calibrated with LeRobot
+ssh <pi> 'mkdir -p ~/.cache/huggingface/lerobot'
+scp -r ~/.cache/huggingface/lerobot/calibration <pi>:.cache/huggingface/lerobot/
+cd skylla/frontend && npm install && npm run build && scp -r dist <pi>:skylla/frontend/
 
-# auf dem Pi
-cd ~/skylla/backend && ../.venv/bin/python -m skylla.auth set   # Passwort
-~/skylla/service/install-linux.sh       # systemd-Dienst, Logs: journalctl -u skylla -f
+# on the Pi
+cd ~/skylla/backend && ../.venv/bin/python -m skylla.auth set
+~/skylla/service/install-linux.sh
 ```
 
-In `~/skylla/.env` auf dem Pi: `SKYLLA_WYOMING=192.168.0.11:10300` (Whisper auf Thoth).
-Skylla lauscht nur auf 127.0.0.1. Zum Testen vom Mac aus beide Richtungen durch SSH tunneln:
+All settings are explained in [.env.example](.env.example). Without a password
+Skylla listens on the Pi itself only.
+
+On a Mac it runs in the Python environment of LeRobot: install
+`backend/requirements.txt`, build the frontend, then `service/install.sh`.
+
+## Testing the joints
+
+Moves every joint a little and measures whether it follows. Clear the space
+around the arm first.
 
 ```bash
-ssh -L 8010:127.0.0.1:8010 -R 8020:127.0.0.1:8020 prometheus@192.168.0.13
+scp scripts/joint_check.py <pi>:/tmp/ && ssh -t <pi> python3 /tmp/joint_check.py
 ```
 
-Dann http://127.0.0.1:8010 auf dem Mac öffnen. `-R` gibt dem Pi Zugriff auf Argos auf dem Mac,
-solange die Verbindung steht. Später laufen Argos auf Thoth und der Zugang über Caddy (docs/fernzugriff.md).
+## Roadmap
 
-## Starten
+- [x] Hand, face and object following, search with feedback
+- [x] Argos as a separate service
+- [x] Own Raspberry Pi, login, access by VPN
+- [x] Voice commands, also through Metis
+- [x] Top camera, live pose in the 3D model of the flat
+- [ ] Mount the ParaFlex gripper and the distance sensor
+- [ ] Recognise objects in the top view and know where they lie
+- [ ] Pick things up and hand them over
+- [ ] Long term: turn over vinyl records
 
-**Von Hand:** `cd ~/vsCode/skylla/backend && python -m skylla.main` und dann http://127.0.0.1:8010 öffnen.
+## License
 
-**Als Hintergrunddienst** (startet beim Anmelden und nach einem Absturz neu):
-
-```bash
-~/vsCode/skylla/service/install.sh      # installieren und starten
-tail -f ~/Library/Logs/skylla.log       # Logs
-~/vsCode/skylla/service/uninstall.sh    # entfernen
-```
-
-**Frontend entwickeln:** Den Dienst laufen lassen und dann `cd frontend && npm run dev` starten (http://localhost:5173).
-
-**Kamera unter macOS:** Ein Dienst ohne Fenster kann die Kamera-Freigabe nicht erfragen.
-Zeigt das Interface „Kamera nicht verfügbar“, starte Skylla einmal von Hand im Terminal und erlaube den Zugriff.
-Hilft das nicht, gib Python unter *Systemeinstellungen → Datenschutz & Sicherheit → Kamera* frei.
-Die Kameranummer kann sich nach dem Ein- und Ausstecken ändern. Du kannst sie im Interface umstellen.
-
-## API
-
-| Methode | Pfad | Zweck |
-|---|---|---|
-| POST | `/api/auth/login` | `{"password": "…"}` → Sitzungs-Cookie |
-| POST | `/api/auth/logout` | Abmelden |
-| GET | `/api/auth/check` | eingeloggt? (401 wenn nicht) |
-| GET | `/api/status` | Zustand, Modus, Gelenke und Kamera |
-| WS | `/ws` | Status live (10 Hz) |
-| GET | `/api/stream.mjpg` | Kamerabild mit Hand-Overlay |
-| POST | `/api/estop` | Not-Stopp (geht auch ohne Login) |
-| POST | `/api/estop/reset` | Not-Stopp quittieren |
-| POST | `/api/mode` | `{"mode": "halten" \| "folgen" \| "parken"}` |
-| POST | `/api/joint` | `{"key": "wrist_flex.pos", "value": 10}` (nur im Modus Halten) |
-| POST | `/api/camera` | `{"index": 0}` |
-| POST | `/api/argos/snapshot` | Bild einfrieren, Erkanntes nummerieren |
-| POST | `/api/argos/learn` | `{"nr": 1, "label": "Noah"}` in Argos einlernen |
-| POST | `/api/argos/undo` | letztes Einlernen rückgängig |
-| POST | `/api/rest/save` | aktuelle Lage als Ruheposition speichern (nur im Zustand bereit) |
-
-Alle Endpunkte ausser Login und Not-Stopp brauchen ein gültiges Sitzungs-Cookie, sobald ein Passwort gesetzt ist. Details zum Fernzugriff: [docs/fernzugriff.md](docs/fernzugriff.md).
-
-## Fahrplan
-
-- [x] Kalibrierung, Bewegungstests, Hand-Tracking, „Hand folgen“
-- [x] Dienst mit Auto-Erkennung, Not-Stopp und Steuerpult im HUD-Stil
-- [ ] ParaFlex-Greifer montieren, Greif-Tests (Pick & Place)
-- [x] Gesicht erkennen und folgen, Objekterkennung (YOLO) über Argos
-- [x] Argos als eigener Dienst (HTTP), Skylla ohne eigene Bilderkennung
-- [ ] Argos auf Thoth, Hand-Tracking nach Argos verschieben
-- [ ] Suchmodus: Beim Start schaut sich der Arm nach einer Person um
-- [x] Login (bcrypt + JWT-Cookie, Sperre bei Fehlversuchen)
-- [ ] Zugriff über Caddy/DuckDNS, nur via WireGuard – sobald der Pi da ist (Anleitung in docs/)
-- [ ] Eigener Raspberry Pi 5 am Arm als Brücke, Argos läuft auf Thoth
-- [ ] Leader-Arm für Imitation Learning mit LeRobot
-- [ ] Langfristig: Plattenwender für die Vinyl-Sammlung
-
-## Lizenz
-
-MIT, siehe [LICENSE](LICENSE). Argos ist ein eigenes Projekt mit eigener Lizenz (AGPL-3.0, wegen Ultralytics YOLO); Skylla nutzt es nur über das Netz und enthält keinen Argos-Code.
+MIT, see [LICENSE](LICENSE). Argos is a separate project under AGPL-3.0. Skylla
+uses it over the network only and contains none of its code.

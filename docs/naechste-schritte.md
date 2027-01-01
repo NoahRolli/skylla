@@ -1,15 +1,6 @@
-# Nächste Schritte (Stand 28.12.2026)
+# Einrichtung auf dem Pi und auf Thoth
 
-## 0. Code auf den neuesten Stand
-
-```bash
-# Mac
-cd ~/vsCode/skylla && git add -A && git commit -m "Pi: hand tracking scale, camera hotplug, docs" && git push
-cd ~/vsCode/computer_vision/Argos && git add -A && git status   # kein data/!
-git commit -m "Argos: IP allowlist, systemd service" && git push
-# Pi
-cd ~/skylla && git pull
-```
+So wurde es Ende Dezember 2026 eingerichtet. `<ip-pi>` und `<ip-thoth>` sind die festen Adressen im Heimnetz.
 
 ## 1. Pi: Hände links/rechts und Tempo
 
@@ -23,14 +14,14 @@ SKYLLA_HAND_MAX=1         # nur eine Hand suchen (Auswahl "beide" geht dann nich
 
 `sudo systemctl restart skylla`, dann testen. Zu ungenau: `SKYLLA_HAND_SCALE=0.75`.
 
-## 2. Argos auf Thoth (192.168.0.11)
+## 2. Argos auf Thoth
 
 ```bash
 # Thoth
 git clone https://github.com/NoahRolli/argos.git ~/argos && cd ~/argos
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
 # Mac: Gesichter, Bibliothek und Gelerntes mitnehmen (persönliche Daten, nur im Heimnetz kopieren)
-scp -r ~/vsCode/computer_vision/Argos/data ~/vsCode/computer_vision/Argos/yolo26n.pt <user>@192.168.0.11:argos/
+scp -r ~/vsCode/computer_vision/Argos/data ~/vsCode/computer_vision/Argos/yolo26n.pt <user>@<ip-thoth>:argos/
 ```
 
 `~/argos/.env` auf Thoth (Token einmal erzeugen: `openssl rand -hex 32`):
@@ -38,18 +29,18 @@ scp -r ~/vsCode/computer_vision/Argos/data ~/vsCode/computer_vision/Argos/yolo26
 ```
 ARGOS_HOST=0.0.0.0
 ARGOS_TOKEN=<token>
-ARGOS_ALLOWED_IPS=127.0.0.1,::1,192.168.0.13
+ARGOS_ALLOWED_IPS=127.0.0.1,::1,<ip-pi>
 DEVICE=cuda
 ARGOS_ALWAYS_SCAN=1        # eingelernte Gegenstände dauernd mitsuchen (GPU)
 ```
 
 Dann `scripts/install_service_linux.sh`. Firewall auf Thoth, falls UFW läuft:
-`sudo ufw allow from 192.168.0.13 to any port 8020 proto tcp`
+`sudo ufw allow from <ip-pi> to any port 8020 proto tcp`
 
 In `~/skylla/.env` auf dem Pi:
 
 ```
-SKYLLA_ARGOS_URL=http://192.168.0.11:8020
+SKYLLA_ARGOS_URL=http://<ip-thoth>:8020
 SKYLLA_ARGOS_TOKEN=<token>
 ```
 
